@@ -30,13 +30,20 @@ endif
 HOSTCC		:= gcc
 HOSTCFLAGS	:= -Wall -O2
 
-GDB		:= $(GCCPREFIX)gdb
+# Prefer the cross debugger; Ubuntu packages it separately as gdb-multiarch.
+GDB := $(shell command -v $(GCCPREFIX)gdb 2>/dev/null || command -v gdb-multiarch 2>/dev/null)
+ifeq ($(strip $(GDB)),)
+GDB := $(GCCPREFIX)gdb
+endif
 
 CC		:= $(GCCPREFIX)gcc
 CFLAGS  := -mcmodel=medany -O2 -std=gnu99 -Wno-unused
 CFLAGS	+= -fno-builtin -Wall -nostdinc $(DEFS)
 CFLAGS	+= -fno-stack-protector -ffunction-sections -fdata-sections
 CFLAGS	+= -g
+# New assemblers require explicit Zicsr/Zifencei; older ones use rv64gc.
+RISCV_ARCH ?= $(shell printf '' | $(CC) -march=rv64gc_zicsr_zifencei -x c -c -o /dev/null - 2>/dev/null && echo rv64gc_zicsr_zifencei || echo rv64gc)
+CFLAGS += -march=$(RISCV_ARCH)
 CTYPE	:= c S
 
 LD      := $(GCCPREFIX)ld
@@ -113,7 +120,11 @@ UCFLAGS		+= $(addprefix -I,$(UINCLUDE))
 USER_BINS	:=
 
 $(call add_files_cc,$(call listf_cc,$(ULIBDIR)),ulibs,$(UCFLAGS))
-$(call add_files_cc,$(call listf_cc,$(USRCDIR)),uprog,$(UCFLAGS))
+# divzero observes the ISA's DIV-by-zero result. C division by zero is
+# undefined; optimized GCC may replace 1/x with comparisons and emit no DIV.
+# Keep the teacher's source/assertions and compile this hardware probe at O0.
+$(call add_files_cc,$(filter-out user/divzero.c,$(call listf_cc,$(USRCDIR))),uprog,$(UCFLAGS))
+$(call add_files_cc,user/divzero.c,uprog,$(UCFLAGS) -O0)
 
 UOBJS	:= $(call read_packet,ulibs libs)
 
@@ -232,7 +243,7 @@ debug: $(UCOREIMG) $(SWAPIMG) $(SFSIMG)
 		-s -S
 
 gdb:
-	riscv64-unknown-elf-gdb \
+	$(GDB) \
     -ex 'file bin/kernel' \
     -ex 'set arch riscv:rv64' \
     -ex 'target remote localhost:1234'

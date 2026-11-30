@@ -428,8 +428,12 @@ copy_mm(uint32_t clone_flags, struct proc_struct *proc)
             return ret;
         }
         lock_mm(oldmm);
-        /* A's future COW integration point; see ADR 0008 cleanup contract. */
+        /* lab5 Challenge: private fork shares pages until the first write. */
+#ifdef LAB5_EAGER_FORK
         ret = dup_mmap(mm, oldmm);
+#else
+        ret = dup_mmap_cow(mm, oldmm);
+#endif
         unlock_mm(oldmm);
         if (ret != 0)
         {
@@ -896,25 +900,36 @@ user_main(void *arg)
 static void
 check_cow_model(void)
 {
-    struct {
-        bool private_copy;
-        bool writable;
-    } mappings[] = {{0, 0}, {1, 0}};
-    unsigned int source_refs = 2, private_refs = 0;
-
-    // 归属已经更新，缓存的引用计数仍是旧值。
-    assert(source_refs == 2 && private_refs == 0 && !mappings[1].writable);
-    source_refs = private_refs = 0;
-    for (size_t i = 0; i < sizeof(mappings) / sizeof(mappings[0]); i++) {
-        // 从映射归属重建引用计数和写权限。
-        mappings[i].writable = mappings[i].private_copy;
-        if (mappings[i].private_copy)
-            private_refs++;
-        else
-            source_refs++;
-    }
-    assert(source_refs == 1 && private_refs == 1);
-    assert(!mappings[0].writable && mappings[1].writable);
+    // Deterministic Dirty-COW-like model: a stale physical alias bypasses PTEs.
+    // No Linux page cache, madvise or get_user_pages race is claimed here.
+    struct mm_struct *source = mm_create(), *child = mm_create();
+    assert(source && child);
+    assert(setup_pgdir(source) == 0 && setup_pgdir(child) == 0);
+    uintptr_t va = USERBASE;
+    assert(mm_map(source, va, PGSIZE, VM_READ | VM_WRITE, NULL) == 0);
+    struct Page *page = pgdir_alloc_page(source->pgdir, va, PTE_U | PTE_R | PTE_W);
+    assert(page != NULL);
+    char *alias = page2kva(page);
+    alias[0] = 'P';
+    assert(dup_mmap_cow(child, source) == 0);
+    // BUG simulation: writing a cached kernel alias silently corrupts the parent.
+    alias[0] = 'B';
+    assert(*(char *)page2kva(get_page(source->pgdir, va, NULL)) == 'B');
+    assert(*(char *)page2kva(get_page(child->pgdir, va, NULL)) == 'B');
+    cprintf("DIRTY MODEL vulnerable shared-page corruption reproduced\n");
+    alias[0] = 'P';
+    // FIX: resolve logical user writes before reacquiring the private mapping.
+    uintptr_t saved_satp = read_csr(satp);
+    write_csr(satp, ((uintptr_t)SATP_MODE_SV39 << 60) | (PADDR(child->pgdir) >> RISCV_PGSHIFT));
+    flush_tlb();
+    assert(copy_to_user(child, (void *)va, "F", 1));
+    write_csr(satp, saved_satp); flush_tlb();
+    assert(alias[0] == 'P');
+    assert(*(char *)page2kva(get_page(child->pgdir, va, NULL)) == 'F');
+    assert(get_page(child->pgdir, va, NULL) != page);
+    exit_mmap(child); put_pgdir(child); mm_destroy(child);
+    exit_mmap(source); put_pgdir(source); mm_destroy(source);
+    cprintf("DIRTY MODEL fixed isolation PASS\n");
 }
 
 static void
@@ -970,6 +985,8 @@ check_cow(void)
     assert(page_ref(child) == 0 && page_ref(private_parent) == 0);
     assert(nr_free_pages() == free_before);
     check_cow_model();
+    assert(nr_free_pages() == free_before);
+    cprintf("COW kernel checks PASS\n");
 }
 #endif
 
