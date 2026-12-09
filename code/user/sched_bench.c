@@ -20,7 +20,7 @@ int main(void)
     int pids[4], status;
     cprintf("BENCH scenario=%d\n", BENCH_SCENARIO);
     for (int i = 0; i < 4; i++) {
-        unsigned units = BENCH_SCENARIO == 1 ? mixed[i] : 4;
+        unsigned units = (BENCH_SCENARIO == 1 || BENCH_SCENARIO == 4) ? mixed[i] : 4;
         pids[i] = fork();
         assert(pids[i] >= 0);
         if (pids[i] == 0) {
@@ -28,6 +28,14 @@ int main(void)
             cprintf("BENCH job=%d pid=%d units=%u priority=%d\n",
                     i, getpid(), units, BENCH_SCENARIO == 3 ? i + 1 : 1);
             cpu_work(units);
+            // lab6 Challenge 1 2412103: measure one burst, then repeat it.
+            if (BENCH_SCENARIO == 4) {
+                cprintf("BENCH yield job=%d\n", i);
+                yield();
+                cprintf("BENCH resume job=%d\n", i);
+                cpu_work(units);
+            }
+            cprintf("BENCH finish job=%d\n", i);
             exit(i);
         }
         // Parent's CPU work delays later arrivals without assuming sleep exists.
