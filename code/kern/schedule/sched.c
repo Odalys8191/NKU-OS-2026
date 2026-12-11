@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <default_sched.h>
 #include <clock.h>
+#include <compete_probe.h>
 
 // lab6 2412266: no alias or substitute for unfinished RR/Stride modules.
 #ifndef SCHED_CLASS
@@ -56,6 +57,9 @@ void sched_class_proc_tick(struct proc_struct *proc)
     {
 #ifdef LAB6_SCHED_STATS
         proc->sched_cpu++;
+#ifdef LAB6_COMPETE
+        compete_tick();
+#endif
 #endif
         sched_class->proc_tick(rq, proc);
     }

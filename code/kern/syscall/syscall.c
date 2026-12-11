@@ -8,6 +8,7 @@
 #include <error.h>
 #include <vmm.h>
 #include <clock.h>
+#include <compete_probe.h>
 
 //lab5 function1 2412266: 此层仅解析参数；用户指针检查和具体操作语义由 do_* 函数负责。
 //系统调用模块中的入口
@@ -41,7 +42,11 @@ static int sys_gettime(uint64_t arg[]){
 static int sys_lab6_set_priority(uint64_t arg[]){
     uint64_t priority = (uint64_t)arg[0];
     lab6_set_priority(priority);
+#ifdef LAB6_COMPETE
+    return compete_ready();
+#else
     return 0;
+#endif
 }
 static int (*syscalls[])(uint64_t arg[]) = {
     [SYS_exit]              sys_exit,

@@ -69,6 +69,8 @@ add_executable(lab6
         kern/schedule/sched_burst.h
         kern/schedule/sched_sjf.c
         kern/schedule/sched_hrrn.c
+        kern/schedule/sched_priority.c
+        kern/schedule/compete_probe.c
         kern/schedule/default_sched_stride.c
         kern/schedule/sched.c
         kern/schedule/sched.h
