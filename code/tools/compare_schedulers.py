@@ -12,12 +12,13 @@ from pathlib import Path
 import re
 import selectors
 import statistics
+import sys
 import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-OUT = ROOT / 'report/logs/p5-benchmark'
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'report/logs/p5-benchmark'
 OUT.mkdir(parents=True, exist_ok=True)
 
 def command(name, args):

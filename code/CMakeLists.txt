@@ -122,3 +122,4 @@ add_executable(lab6
         user/testbss.c
         user/waitkill.c
         user/yield.c)
+target_sources(lab6 PRIVATE user/stride_admission.c)
