@@ -28,6 +28,9 @@ struct sched_class
     struct proc_struct *(*pick_next)(struct run_queue *rq);
     // dealer of the time-tick
     void (*proc_tick)(struct run_queue *rq, struct proc_struct *proc);
+    // lab6 function3 2412566: optional external admission, before enqueue with IRQs off.
+    // Ordinary requeue (including yield/expiry) must not call this hook.
+    void (*admit)(struct run_queue *rq, struct proc_struct *proc);
     /* for SMP support in the future
      *  load_balance
      *     void (*load_balance)(struct rq* rq);
@@ -44,6 +47,8 @@ struct run_queue
     int max_time_slice;
     // For lab6 only
     skew_heap_entry_t *lab6_run_pool;
+    // lab6 function3 2412566: last selected pre-charge virtual time, modulo 2^32.
+    uint32_t lab6_stride_v;
 };
 
 void sched_init(void);

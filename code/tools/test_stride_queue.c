@@ -81,6 +81,7 @@ static void check_scheduler(void)
         assert(sc->pick_next(&rq) == &p);
         assert(p.lab6_stride == (uint32_t)(0xfffffff0U + steps[i]));
         saved_p.lab6_stride = p.lab6_stride;
+        saved_rq.lab6_stride_v = 0xfffffff0U;
         assert(memcmp(&saved_p, &p, sizeof(p)) == 0);
         assert(memcmp(&saved_rq, &rq, sizeof(rq)) == 0);
         sc->dequeue(&rq, &p); /* required framework order */

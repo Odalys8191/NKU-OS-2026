@@ -92,10 +92,24 @@ void wakeup_proc(struct proc_struct *proc)
     {
         if (proc->state != PROC_RUNNABLE)
         {
+#ifdef LAB6_STRIDE_ADMISSION_TRACE
+            // lab6 function3 2412566: test-build evidence of real fork/wait wakeups.
+            int first_ready = proc->state == PROC_UNINIT;
+            uint32_t old_stride = proc->lab6_stride;
+#endif
             proc->state = PROC_RUNNABLE;
             proc->wait_state = 0;
             if (proc != current)
             {
+                // lab6 function3 2412566: only an external state transition admits.
+                if (proc != idleproc && sched_class->admit != NULL)
+                    sched_class->admit(rq, proc);
+#ifdef LAB6_STRIDE_ADMISSION_TRACE
+                if (proc != idleproc && sched_class == &stride_sched_class)
+                    cprintf("STRIDE ADMIT pid=%d reason=%s old=%u V=%u key=%u\n",
+                            proc->pid, first_ready ? "first" : "wake", old_stride,
+                            rq->lab6_stride_v, proc->lab6_stride);
+#endif
                 sched_class_enqueue(proc);
             }
         }
