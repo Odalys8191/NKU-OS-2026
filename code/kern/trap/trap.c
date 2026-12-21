@@ -17,7 +17,7 @@
 #include <sbi.h>
 #include <proc.h>
 
-#define TICK_NUM 100
+#define TICK_NUM 2
 
 static void print_ticks()
 {
@@ -95,57 +95,46 @@ void print_regs(struct pushregs *gpr)
 
 extern struct mm_struct *check_mm_struct;
 
-//lab6 function1-2 2412266 update interrupt_handler
+// lab3:填写你在lab3中实现的代码
+// LAB3 2412566
 void interrupt_handler(struct trapframe *tf)
 {
-    uintptr_t cause = tf->cause & ~((uintptr_t)1 << (__riscv_xlen - 1));
-    if (cause == IRQ_S_TIMER) {
+    uintptr_t irq = tf->cause & ~((uintptr_t)1 << (__riscv_xlen - 1));
+    if (irq == IRQ_S_TIMER)
+    {
         clock_set_next_event();
         ticks++;
-        if (current != NULL)
-            sched_class_proc_tick(current);
+        // run_timer_list also charges the current time slice.
+        run_timer_list();
         return;
     }
-    // Preserve the previous lab's handling of unexpected interrupt causes.
     print_trapframe(tf);
     panic("unexpected interrupt");
 }
 
-void kernel_execve_ret(struct trapframe *tf, uintptr_t kstacktop);
-
-
-//lab5 function1 2412266 
-//判断发生了什么，发现系统调用后交给系统调用模块
+// LAB5:填写你在lab5中实现的代码
+// LAB5 2412566
 void exception_handler(struct trapframe *tf)
 {
-    if (tf->cause == CAUSE_USER_ECALL ||
-        (tf->cause == CAUSE_BREAKPOINT && trap_in_kernel(tf) &&
-         current != NULL && current->mm == NULL && tf->gpr.a0 == SYS_exec)) {
-        //cause 用来识别异常类型，a0 用来识别系统调用类型
-
-
-        tf->epc += 4; //tf->epc 指向 ecall 本身。处理完成后应当执行下一条指令。由于 ecall 长度为 4 字节，所以加 4
-        syscall(); //调用分发器
-        return; // 结束本层异常处理
+    bool kernel = trap_in_kernel(tf);
+    bool kernel_exec = kernel && tf->cause == CAUSE_BREAKPOINT &&
+                       current != NULL && current->mm == NULL && tf->gpr.a0 == SYS_exec;
+    if ((!kernel && tf->cause == CAUSE_USER_ECALL) || kernel_exec)
+    {
+        // Both ecall and kernel_execve's non-compressed ebreak are 4 bytes.
+        // Advance before fork copies the frame or exec replaces the entry PC.
+        tf->epc += 4;
+        syscall();
+        return;
     }
-
-
-    // 内核向用户内存复制数据时，也可能遇到 COW 映射。
-    if (tf->cause == CAUSE_STORE_PAGE_FAULT && current != NULL &&
-        current->mm != NULL && cow_resolve(current->mm, tf->tval) == 0)
-        return; // 重试原来的写指令，不能跳过
-
-    if (!trap_in_kernel(tf) && current != NULL) {
+    if (!kernel && current != NULL)
+    {
         do_exit(-E_KILLED);
         return;
     }
     print_trapframe(tf);
     panic("unhandled kernel exception");
 }
-
-
-
-
 
 static inline void trap_dispatch(struct trapframe *tf)
 {

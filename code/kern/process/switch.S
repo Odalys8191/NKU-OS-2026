@@ -1,7 +1,7 @@
-//lab4 2412266: 将上下文切换实现迁移到 Lab5。
-// 原 Lab4 实现由 2412566 完成。
 #include <riscv.h>
 
+// LAB4:填写你在lab4中实现的代码
+// LAB4 2412566
     .text
     .globl switch_to
     .type switch_to, @function
@@ -23,7 +23,7 @@ switch_to:
     STORE s11, 13*REGBYTES(a0)
 
     # 从 to（a1）指向的 context 结构恢复待运行进程的寄存器。
-    LOAD ra,   0*REGBYTES(a1) #使用新进程的栈，跳到新进程保存的继续执行位置。
+    LOAD ra,   0*REGBYTES(a1)
     LOAD sp,   1*REGBYTES(a1)
     LOAD s0,   2*REGBYTES(a1)
     LOAD s1,   3*REGBYTES(a1)

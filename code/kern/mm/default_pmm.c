@@ -3,7 +3,7 @@
 #include <string.h>
 #include <default_pmm.h>
 
-// lab2 功能二之二 2412266
+//lab2 请补充你在lab2中的代码
 free_area_t free_area;
 
 #define free_list (free_area.free_list)
@@ -16,9 +16,13 @@ default_init(void) {
 }
 
 // 按地址顺序插入空闲块，并合并物理地址相邻的空闲块。
-// 空闲页总数由调用者更新；块的拆分与合并本身不改变空闲页总数。
+// 只计入本次归还的页，合并不改变空闲页总数。
 static void
-default_insert_block(struct Page *base) {
+default_insert_block(struct Page *base, size_t n) {
+    base->property = n;
+    SetPageProperty(base);
+    nr_free += n;
+
     list_entry_t *le = list_next(&free_list);
     while (le != &free_list && le2page(le, page_link) < base) {
         le = list_next(le);
@@ -54,13 +58,9 @@ default_init_memmap(struct Page *base, size_t n) {
     assert(n > 0);
     for (struct Page *p = base; p != base + n; p ++) {
         assert(PageReserved(p));
-        p->flags = p->property = 0;
-        set_page_ref(p, 0);
+        ClearPageReserved(p);
     }
-    base->property = n;
-    SetPageProperty(base);
-    nr_free += n;
-    default_insert_block(base);
+    default_insert_block(base, n);
 }
 
 static struct Page *
@@ -70,35 +70,26 @@ default_alloc_pages(size_t n) {
         return NULL;
     }
 
-    struct Page *best = NULL;
     list_entry_t *le = &free_list;
     while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
-        // 仅在候选块更小时替换；大小相同时保留先找到的低地址块。
-        if (p->property >= n &&
-            (best == NULL || p->property < best->property)) {
-            best = p;
-            if (p->property == n) {
-                break;
-            }
+        if (p->property < n) {
+            continue;
         }
+        // First fit: split the first suitable block in place.
+        if (p->property > n) {
+            struct Page *rest = p + n;
+            rest->property = p->property - n;
+            SetPageProperty(rest);
+            list_add_after(le, &rest->page_link);
+        }
+        list_del(le);
+        ClearPageProperty(p);
+        p->property = 0;
+        nr_free -= n;
+        return p;
     }
-    // 框架自检会暂时清空链表，此时 nr_free 仍可能非零。
-    if (best == NULL) {
-        return NULL;
-    }
-
-    if (best->property > n) {
-        struct Page *remainder = best + n;
-        remainder->property = best->property - n;
-        SetPageProperty(remainder);
-        list_add_after(&best->page_link, &remainder->page_link);
-    }
-    list_del(&best->page_link);
-    ClearPageProperty(best);
-    best->property = 0;
-    nr_free -= n;
-    return best;
+    return NULL;
 }
 
 static void
@@ -106,13 +97,9 @@ default_free_pages(struct Page *base, size_t n) {
     assert(n > 0);
     for (struct Page *p = base; p != base + n; p ++) {
         assert(!PageReserved(p) && !PageProperty(p));
-        p->flags = p->property = 0;
         set_page_ref(p, 0);
     }
-    base->property = n;
-    SetPageProperty(base);
-    nr_free += n;
-    default_insert_block(base);
+    default_insert_block(base, n);
 }
 
 static size_t
@@ -120,15 +107,20 @@ default_nr_free_pages(void) {
     return nr_free;
 }
 
+static void default_check(void);
 
-
-
-
-
+const struct pmm_manager default_pmm_manager = {
+    .name = "default_pmm_manager",
+    .init = default_init,
+    .init_memmap = default_init_memmap,
+    .alloc_pages = default_alloc_pages,
+    .free_pages = default_free_pages,
+    .nr_free_pages = default_nr_free_pages,
+    .check = default_check,
+};
 
 static void
-basic_check(void)
-{
+basic_check(void) {
     struct Page *p0, *p1, *p2;
     p0 = p1 = p2 = NULL;
     assert((p0 = alloc_page()) != NULL);
@@ -178,18 +170,16 @@ basic_check(void)
     free_page(p2);
 }
 
-// below code is used to check the first fit allocation algorithm (your EXERCISE 1)
+// LAB2: below code is used to check the first fit allocation algorithm (your EXERCISE 1) 
 // NOTICE: You SHOULD NOT CHANGE basic_check, default_check functions!
 static void
-default_check(void)
-{
+default_check(void) {
     int count = 0, total = 0;
     list_entry_t *le = &free_list;
-    while ((le = list_next(le)) != &free_list)
-    {
+    while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
         assert(PageProperty(p));
-        count++, total += p->property;
+        count ++, total += p->property;
     }
     assert(total == nr_free_pages());
 
@@ -237,18 +227,12 @@ default_check(void)
     free_pages(p0, 5);
 
     le = &free_list;
-    while ((le = list_next(le)) != &free_list)
-    {
+    while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
-        count--, total -= p->property;
+        count --, total -= p->property;
     }
     assert(count == 0);
     assert(total == 0);
 }
 
 
-const struct pmm_manager default_pmm_manager = {
- .name="default_pmm_manager", .init=default_init, .init_memmap=default_init_memmap,
- .alloc_pages=default_alloc_pages, .free_pages=default_free_pages,
- .nr_free_pages=default_nr_free_pages, .check=default_check,
-};

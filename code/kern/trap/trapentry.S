@@ -67,7 +67,8 @@ _save_context:
 
     .macro RESTORE_ALL
 
-    #lab3 2412266: SPP=0 时返回用户态，sscratch 必须保存内核栈顶。
+    #lab5:填写你在lab5中实现的代码
+    # LAB5 2412566: only a return to U needs a kernel stack in sscratch.
     LOCAL _kernel_return
     LOAD t0, 32*REGBYTES(sp)
     csrw sstatus, t0
@@ -116,7 +117,8 @@ _kernel_return:
 __alltraps:
     SAVE_ALL
 
-    #lab3 2412266
+    #lab3:填写你在lab3中实现的代码
+    # LAB3 2412566
     mv a0, sp
     call trap
     # sp should be the same as before "jal trap"

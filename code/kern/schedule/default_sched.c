@@ -4,8 +4,8 @@
 #include <assert.h>
 #include <default_sched.h>
 
-//lab6 function2 2412103
-
+//lab6 请补充你在lab6中的代码
+// LAB6 2412566
 static void RR_init(struct run_queue *rq)
 {
     list_init(&rq->run_list);

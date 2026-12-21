@@ -1,4 +1,4 @@
-PROJ	:= lab6
+PROJ	:= lab7
 EMPTY	:=
 SPACE	:= $(EMPTY) $(EMPTY)
 SLASH	:= /
@@ -37,25 +37,6 @@ CFLAGS  := -mcmodel=medany -O2 -std=gnu99 -Wno-unused
 CFLAGS	+= -fno-builtin -Wall -nostdinc $(DEFS)
 CFLAGS	+= -fno-stack-protector -ffunction-sections -fdata-sections
 CFLAGS	+= -g
-# lab6 2412266: explicit ISA extensions for current assemblers.
-RISCV_ARCH ?= $(shell printf '' | $(CC) -march=rv64gc_zicsr_zifencei -x c -c -o /dev/null - 2>/dev/null && echo rv64gc_zicsr_zifencei || echo rv64gc)
-CFLAGS += -march=$(RISCV_ARCH)
-# Member A can boot independently; switch after the owning member implements it.
-SCHED ?= fifo
-SCHED_CLASS_rr := default_sched_class
-SCHED_CLASS_stride := stride_sched_class
-SCHED_CLASS_fifo := fifo_sched_class
-SCHED_CLASS_sjf := sjf_sched_class
-SCHED_CLASS_hrrn := hrrn_sched_class
-SCHED_CLASS_priority := priority_sched_class
-ifeq ($(strip $(SCHED_CLASS_$(SCHED))),)
-$(error Unknown SCHED=$(SCHED); use fifo rr stride sjf hrrn priority)
-endif
-CFLAGS += -DSCHED_CLASS=$(SCHED_CLASS_$(SCHED))
-SCHED_STATS ?= 0
-ifeq ($(SCHED_STATS),1)
-CFLAGS += -DLAB6_SCHED_STATS
-endif
 CTYPE	:= c S
 
 LD      := $(GCCPREFIX)ld
@@ -211,15 +192,6 @@ $(call create_target,ucore.img)
 
 $(call finish_all)
 
-# Changing scheduler/DEFS/compiler must invalidate previously built objects.
-.PHONY: FORCE_CONFIG
-FORCE_CONFIG:
-$(OBJDIR)/.build-config: FORCE_CONFIG | $(OBJDIR)/
-	@printf '%s\n' '$(CC) $(CFLAGS)' > $@.tmp
-	@cmp -s $@.tmp $@ || cp $@.tmp $@
-	@rm -f $@.tmp
-$(ALLOBJS): $(OBJDIR)/.build-config
-
 IGNORE_ALLDEPS	= clean \
 				  dist-clean \
 				  grade \
@@ -248,14 +220,14 @@ qemu: $(UCOREIMG) $(SWAPIMG) $(SFSIMG)
 		-machine virt \
 		-nographic \
 		-bios default \
-		-kernel $(UCOREIMG)
+		-device loader,file=$(UCOREIMG),addr=0x80200000
 
 debug: $(UCOREIMG) $(SWAPIMG) $(SFSIMG)
 	$(V)$(QEMU) \
 		-machine virt \
 		-nographic \
 		-bios default \
-		-kernel $(UCOREIMG) \
+		-device loader,file=$(UCOREIMG),addr=0x80200000\
 		-s -S
 
 gdb:
@@ -289,7 +261,7 @@ TOUCH_FILES		:= kern/process/proc.c
 
 MAKEOPTS		:= --quiet --no-print-directory
 
-GRADE_TMP	:= /tmp/lab6_grade
+GRADE_TMP		:= /tmp/lab7_grade
 
 grade:
 	$(V)$(MAKE) $(MAKEOPTS) clean

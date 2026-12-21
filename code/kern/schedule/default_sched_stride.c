@@ -3,10 +3,9 @@
 #include <proc.h>
 #include <assert.h>
 #include <default_sched.h>
-#include <stdio.h>
 
-//lab6 function3 2412566
-
+//lab6 请补充你在lab6中的代码
+// LAB6 2412566
 #define BIG_STRIDE 0x7fffffffU
 
 /*
@@ -32,15 +31,6 @@ static void stride_init(struct run_queue *rq)
     rq->lab6_run_pool = NULL;
     rq->proc_num = 0;
     rq->max_time_slice = MAX_TIME_SLICE;
-    rq->lab6_stride_v = 0;
-}
-
-/* External arrivals compete from V; sleeping earns no accumulated credit.
- * Keep this separate from enqueue: graders may insert explicit keys there.
- */
-static void stride_admit(struct run_queue *rq, struct proc_struct *proc)
-{
-    proc->lab6_stride = rq->lab6_stride_v;
 }
 
 static void stride_enqueue(struct run_queue *rq, struct proc_struct *proc)
@@ -52,7 +42,8 @@ static void stride_enqueue(struct run_queue *rq, struct proc_struct *proc)
     if (proc->time_slice <= 0 || proc->time_slice > rq->max_time_slice)
         proc->time_slice = rq->max_time_slice;
 
-    /* Insert the embedded node; keep the accumulated stride on re-entry. */
+    /* Lab7 has no admission hook. A long sleep can leave this saved
+     * stride outside the comparator's half-range assumption. */
     rq->lab6_run_pool = skew_heap_insert(rq->lab6_run_pool,
                                        &proc->lab6_run_pool,
                                        proc_stride_comp_f);
@@ -80,7 +71,6 @@ static struct proc_struct *stride_pick_next(struct run_queue *rq)
         return NULL;
 
     struct proc_struct *proc = le2proc(rq->lab6_run_pool, lab6_run_pool);
-    rq->lab6_stride_v = proc->lab6_stride;
     uint32_t weight = proc->lab6_priority ? proc->lab6_priority : 1U;
     uint32_t step = BIG_STRIDE / weight;
     if (step == 0)
@@ -97,7 +87,7 @@ static void stride_proc_tick(struct run_queue *rq, struct proc_struct *proc)
 {
     if (proc->time_slice > 0)
         proc->time_slice--;
-    if (proc->time_slice == 0)
+    if (proc->time_slice <= 0)
         proc->need_resched = 1;
 }
 
@@ -108,5 +98,4 @@ struct sched_class stride_sched_class = {
     .dequeue = stride_dequeue,
     .pick_next = stride_pick_next,
     .proc_tick = stride_proc_tick,
-    .admit = stride_admit,
 };

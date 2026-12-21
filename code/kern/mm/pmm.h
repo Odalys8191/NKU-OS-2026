@@ -47,13 +47,7 @@ void tlb_invalidate(pde_t *pgdir, uintptr_t la);
 struct Page *pgdir_alloc_page(pde_t *pgdir, uintptr_t la, uint32_t perm);
 void unmap_range(pde_t *pgdir, uintptr_t start, uintptr_t end);
 void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end);
-// 成员 C（2412566）：源和目标根页表不同，用户区间按页对齐，目标区间为空；share=false。
-// 调用者保证源地址空间稳定并负责目标空间。失败时先对目标的全部 VMA 执行 unmap_range，
-// 再对全部目标 VMA 执行 exit_range，最后释放根页表。
-// 不支持 share=true 或带 PTE_COW 的页面，返回 -E_UNIMP；COW 应使用独立接口。
 int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool share);
-// lab5 2412266: 目标地址区间必须为空；失败时由调用者清理子进程地址空间。
-int copy_range_cow(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end);
 
 void print_pgdir(void);
 

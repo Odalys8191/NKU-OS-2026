@@ -53,7 +53,7 @@ mm_create(void)
         mm->sm_priv = NULL;
 
         set_mm_count(mm, 0);
-        lock_init(&(mm->mm_lock));
+        sem_init(&(mm->mm_sem), 1);
     }
     return mm;
 }
@@ -202,8 +202,8 @@ out:
     return ret;
 }
 
-//lab5 function3 2412566
-// 成员 C：源地址空间的锁由 copy_mm 持有，目标地址空间尚未接入进程。
+// LAB5:填写你在lab5中实现的代码
+// LAB5 2412566: caller holds the source mm lock.
 int dup_mmap(struct mm_struct *to, struct mm_struct *from)
 {
     assert(to != NULL && from != NULL && to != from);
@@ -265,10 +265,22 @@ bool copy_from_user(struct mm_struct *mm, void *dst, const void *src, size_t len
 
 bool copy_to_user(struct mm_struct *mm, void *dst, const void *src, size_t len)
 {
-    // lab5 2412266: 内核向用户空间写入前，先解除目标页面的 COW 写保护。
-    if (cow_prepare_write(mm, (uintptr_t)dst, len) != 0)
+    if (!user_mem_check(mm, (uintptr_t)dst, len, 1))
     {
         return 0;
+    }
+    // A writable VMA can still contain holes. Check the whole wait result
+    // before writing any bytes, including when it straddles two pages.
+    if (mm != NULL)
+    {
+        const pte_t required = PTE_V | PTE_U | PTE_W | PTE_R;
+        uintptr_t end = (uintptr_t)dst + len;
+        for (uintptr_t va = ROUNDDOWN((uintptr_t)dst, PGSIZE); va < end; va += PGSIZE)
+        {
+            pte_t *pte = get_pte(mm->pgdir, va, 0);
+            if (pte == NULL || (*pte & required) != required)
+                return 0;
+        }
     }
     memcpy(dst, src, len);
     return 1;
