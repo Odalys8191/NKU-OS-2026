@@ -2680,7 +2680,7 @@ static struct proc_struct *priority_pick_next(struct run_queue *rq)
 
 使用实验提供的自动评分脚本对调度器的基本功能进行验证。测试内容包括 RR 和 Stride 调度算法的基本功能、不同优先级进程的创建与运行、进程退出后的资源回收，以及内存管理和时钟中断等基础功能。如下图所示，所有测试项均显示 `OK`，最终得分为 **60/60**，表明调度器框架及两种基本调度算法均通过了实验提供的自动化测试。
 
-![image\.png](图片和附件/image%202.png)
+![image\.png](images/image%202.png)
 
 ## 5\.2 **FIFO／FCFS 调度算法测试**
 
@@ -2704,7 +2704,7 @@ qemu-system-riscv64 -machine virt -nographic -bios default -kernel bin/ucore.img
 
 ### **（2）测试结果及分析**
 
-![image\.png](图片和附件/image%204.png)
+![image\.png](images/image%204.png)
 
 第一阶段中，三个子进程按照 0、1、2 的顺序依次执行，且每个进程的 `start` 和 `end` 输出均成对连续出现，说明进程在运行期间未被时钟中断抢占，符合 FIFO 的非抢占性。
 
@@ -2741,7 +2741,7 @@ sched_bench pass.
 init check memory pass.
 ```
 
-![image\.png](图片和附件/image%207.png)
+![image\.png](images/image%207.png)
 
 说明 SJF 调度类加载成功，四个子进程均正常完成测试，并通过退出状态检查和内存检查。
 
@@ -2814,7 +2814,7 @@ sched_bench pass.
 init check memory pass.
 ```
 
-![image\.png](图片和附件/image%2010.png)
+![image\.png](images/image%2010.png)
 
 说明 HRRN 调度类加载成功，四个子进程均正常完成测试，父进程成功回收全部子进程，并通过退出状态检查和内存检查。
 
@@ -2894,7 +2894,7 @@ grep -E 'compare\(ffff|compare\(00000010|^PASS|^CASE (wrapped|overflow|next PID)
 
 
 
-![image\.png](图片和附件/image%201.png)
+![image\.png](images/image%201.png)
 
 
 
@@ -2920,7 +2920,7 @@ done
 
 
 
-![image\.png](图片和附件/image.png)
+![image\.png](images/image.png)
 
 
 
@@ -2939,7 +2939,7 @@ gzip -dc admission-qemu.serial.log.gz |
 
 
 
-![image\.png](图片和附件/image%206.png)
+![image\.png](images/image%206.png)
 
 
 
@@ -2963,7 +2963,7 @@ awk -F, 'NR>1 {printf "w=%d  pid=%d  acc=%7d  share=%6.2f%%  target=%6.2f%%\n",$
 
 
 
-![image\.png](图片和附件/image%203.png)
+![image\.png](images/image%203.png)
 
 
 
@@ -3005,7 +3005,7 @@ gzip -dc benchmark/priority-s1-r1.serial.log.gz |
 
 
 
-![image\.png](图片和附件/image%209.png)
+![image\.png](images/image%209.png)
 
 
 
@@ -3061,7 +3061,7 @@ gzip -dc s4/sjf-s4-r1.serial.log.gz |
 
 
 
-![image\.png](图片和附件/image%205.png)
+![image\.png](images/image%205.png)
 
 
 
@@ -3103,7 +3103,7 @@ for policy in stride priority; do
 done
 ```
 
-![image\.png](图片和附件/image%208.png)
+![image\.png](images/image%208.png)
 
 
 
